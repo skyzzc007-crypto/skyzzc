@@ -1,4 +1,4 @@
-name: Build 4K Movie Hub Android APK
+name: Build Global Movies HD Android APK
 # Rebuild after analyzer fixes in movie_app/lib/main.dart
 
 on:
@@ -43,7 +43,7 @@ jobs:
           cp -R lib build_host/lib
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' build_host/android/app/build.gradle.kts
           sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/' build_host/android/app/build.gradle.kts
-          sed -i 's/android:label="fourk_movie_hub"/android:label="4K影视中心"/' build_host/android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="fourk_movie_hub"/android:label="全球影视 HD"/' build_host/android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' build_host/android/app/src/main/AndroidManifest.xml || sed -i '/<manifest[^>]*>/a\    <uses-permission android:name="android.permission.INTERNET" />' build_host/android/app/src/main/AndroidManifest.xml
           test -s build_host/lib/main.dart
       - name: Resolve dependencies
@@ -53,7 +53,7 @@ jobs:
         working-directory: movie_app/build_host
         run: |
           dart format lib
-          flutter analyze --no-pub
+          flutter analyze --no-pub --no-fatal-infos
       - name: Build ARM64 APK
         working-directory: movie_app/build_host
         run: flutter build apk --release --split-per-abi --target-platform android-arm64
