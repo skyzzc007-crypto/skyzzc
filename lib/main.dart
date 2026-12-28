@@ -53,6 +53,26 @@ class _HomePageState extends State<HomePage> {
   bool _ready = false;
   String _version = '读取中…';
   String? _speedSummary;
+  SingBoxRoutingMode _routingMode = SingBoxRoutingMode.proxyAll;
+  final _proxyDomains = TextEditingController(
+    text: 'google.com, youtube.com, youtu.be, x.com, twitter.com, facebook.com, instagram.com, telegram.org, t.me, github.com, reddit.com, wikipedia.org',
+  );
+
+  Future<void> _applyRoutingRules() async {
+    final domains = _proxyDomains.text
+        .split(RegExp(r'[，,\s]+'))
+        .map((value) => value.trim().toLowerCase())
+        .where((value) => value.isNotEmpty)
+        .map((value) => value.replaceFirst(RegExp(r'^\*\.'), ''))
+        .toSet()
+        .toList();
+    await SingBox.instance.updateRoutingRules(
+      (rules) => rules.copyWith(
+        mode: _routingMode,
+        proxyDomains: domains,
+      ),
+    );
+  }
 
   bool get _connected => _status == SingBoxConnectionStatus.connected;
   bool get _transitioning => _status?.isTransitioning ?? false;
@@ -128,6 +148,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     await _run(() async {
+      await _applyRoutingRules();
       if (input.startsWith('{')) {
         await SingBox.instance.connect(input);
         return;
@@ -152,6 +173,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _discover() async {
     await _run(() async {
+      await _applyRoutingRules();
       final outbounds = await PublicProxyDiscovery.fetchOutbounds();
       final servers = await SingBox.instance.importServerConfigs(jsonEncode(outbounds));
       if (servers.isEmpty) throw const FormatException('公开列表没有可导入的节点。');
@@ -226,6 +248,7 @@ class _HomePageState extends State<HomePage> {
     _stateSub?.cancel();
     _statsSub?.cancel();
     _config.dispose();
+    _proxyDomains.dispose();
     super.dispose();
   }
 
@@ -283,6 +306,67 @@ class _HomePageState extends State<HomePage> {
                   child: Text(_speedSummary!, textAlign: TextAlign.center),
                 ),
             ],
+            const SizedBox(height: 18),
+            Text('路由模式', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RadioListTile<SingBoxRoutingMode>(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('全局路由'),
+                      subtitle: const Text('所有网站和应用流量都经过代理节点。'),
+                      value: SingBoxRoutingMode.proxyAll,
+                      groupValue: _routingMode,
+                      onChanged: active || _busy
+                          ? null
+                          : (value) => setState(() => _routingMode = value!),
+                    ),
+                    RadioListTile<SingBoxRoutingMode>(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('智能路由'),
+                      subtitle: const Text('规则列表中的网站走代理，其余网站直接连接。'),
+                      value: SingBoxRoutingMode.proxyListed,
+                      groupValue: _routingMode,
+                      onChanged: active || _busy
+                          ? null
+                          : (value) => setState(() => _routingMode = value!),
+                    ),
+                    if (_routingMode == SingBoxRoutingMode.proxyListed) ...[
+                      const Divider(),
+                      const Text('需要走代理的网站域名'),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _proxyDomains,
+                        minLines: 2,
+                        maxLines: 5,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          hintText: '例如：youtube.com, google.com',
+                          helperText: '多个域名用逗号或空格分隔；未列出的网站默认直连。',
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: !_ready || _busy || active
+                            ? null
+                            : () => _run(_applyRoutingRules),
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('保存路由设置'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 18),
             Text('导入节点配置', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
