@@ -141,11 +141,11 @@ class _PlayerPageState extends State<PlayerPage> {
     player = controller;
     try {
       await controller.initialize().timeout(const Duration(seconds: 35));
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() => ready = true);
       await controller.play();
     } catch (exception) {
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() => error = '播放失败：$exception');
     }
   }
