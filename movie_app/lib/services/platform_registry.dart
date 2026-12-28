@@ -32,7 +32,7 @@ class PlatformRegistry {
     OfficialPlatform(
       id: 'iqiyi',
       name: '爱奇艺',
-      searchUri: (q) => Uri.https('so.iqiyi.com', '/so/q_' + Uri.encodeComponent(q)),
+      searchUri: (q) => Uri.https('so.iqiyi.com', '/so/q_${Uri.encodeComponent(q)}'),
     ),
     OfficialPlatform(
       id: 'bilibili',
