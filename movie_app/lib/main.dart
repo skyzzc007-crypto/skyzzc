@@ -104,7 +104,7 @@ class DetailPage extends StatefulWidget { final Film film; final ArchiveApi api;
 class _DetailPageState extends State<DetailPage> {
   List<StreamSource> sources=[]; bool loading=true; String? error;
   @override void initState(){super.initState();_load();}
-  Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if(!mounted)return;setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if(!mounted)return;setState(()=>{loading=false,error:e.toString()});}}
+  Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if(!mounted)return;setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if(!mounted)return;setState(() { loading=false; error=e.toString(); });}}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('影片详情')),body:ListView(padding:const EdgeInsets.all(18),children:[
     Container(height:180,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF174B4C),Color(0xFF1D2B43)])),child:const Icon(Icons.movie_creation_outlined,size:72,color:Color(0xFF80E6D0))),
     const SizedBox(height:18),Text(widget.film.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(widget.film.year,style:const TextStyle(color:Colors.white60)),
@@ -118,14 +118,91 @@ class _DetailPageState extends State<DetailPage> {
   ]));
 }
 
-class PlayerPage extends StatefulWidget { final StreamSource source; const PlayerPage({super.key,required this.source}); @override State<PlayerPage> createState()=>_PlayerPageState(); }
+class PlayerPage extends StatefulWidget {
+  final StreamSource source;
+  const PlayerPage({super.key, required this.source});
+  @override
+  State<PlayerPage> createState() => _PlayerPageState();
+}
+
 class _PlayerPageState extends State<PlayerPage> {
-  VideoPlayerController? player; String? error; bool ready=false;
-  @override void initState(){super.initState();_init();}
-  Future<void> _init() async {try{final p=VideoPlayerController.networkUrl(Uri.parse(widget.source.url));player=p;await p.initialize().timeout(const Duration(seconds:35));if(!mounted)return;setState(()=>ready=true);await p.play();}catch(e){if(!mounted)return;setState(()=>error='播放失败：${e.toString()}');}}
-  @override void dispose(){player?.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('在线播放')),body:Center(child:Padding(padding:const EdgeInsets.all(16),child:error!=null?Text(error!,textAlign:TextAlign.center):!ready?const CircularProgressIndicator():AspectRatio(aspectRatio:player!.value.aspectRatio,child:Stack(alignment:Alignment.bottomCenter,children:[
-    VideoPlayer(player!),VideoProgressIndicator(player!,allowScrubbing:true,padding:const EdgeInsets.all(12)),
-    Center(child:IconButton.filledTonal(onPressed:()=>setState(()=>player!.value.isPlaying?player!.pause():player!.play()),iconSize:42,icon:Icon(player!.value.isPlaying?Icons.pause:Icons.play_arrow))),
-  ]))))));
+  VideoPlayerController? player;
+  String? error;
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final controller = VideoPlayerController.networkUrl(Uri.parse(widget.source.url));
+    player = controller;
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 35));
+      if (!mounted) return;
+      setState(() => ready = true);
+      await controller.play();
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() => error = '播放失败：$exception');
+    }
+  }
+
+  @override
+  void dispose() {
+    player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = player;
+    Widget content;
+    if (error != null) {
+      content = Text(error!, textAlign: TextAlign.center);
+    } else if (!ready || controller == null) {
+      content = const CircularProgressIndicator();
+    } else {
+      content = AspectRatio(
+        aspectRatio: controller.value.aspectRatio,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            VideoPlayer(controller),
+            VideoProgressIndicator(
+              controller,
+              allowScrubbing: true,
+              padding: const EdgeInsets.all(12),
+            ),
+            Center(
+              child: IconButton.filledTonal(
+                iconSize: 42,
+                icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                onPressed: () {
+                  setState(() {
+                    if (controller.value.isPlaying) {
+                      controller.pause();
+                    } else {
+                      controller.play();
+                    }
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('在线播放')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: content,
+        ),
+      ),
+    );
+  }
 }
