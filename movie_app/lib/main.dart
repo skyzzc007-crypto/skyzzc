@@ -65,8 +65,8 @@ class _HomePageState extends State<HomePage> {
   @override void dispose(){searchBox.dispose();super.dispose();}
   Future<void> _search(String q) async {
     setState(() { loading=true; error=null; });
-    try { final items=await api.search(q); if(!mounted)return; setState(() { films=items; loading=false; error=items.isEmpty?'没有找到带明确开放许可标识的影片。可试试英文片名。':null; }); }
-    catch(e){if(!mounted)return;setState(() { loading=false; error=e.toString().replaceFirst('Exception: ',''); });}
+    try { final items=await api.search(q); if (!mounted) { return; } setState(() { films=items; loading=false; error=items.isEmpty?'没有找到带明确开放许可标识的影片。可试试英文片名。':null; }); }
+    catch(e){if (!mounted) { return; }setState(() { loading=false; error=e.toString().replaceFirst('Exception: ',''); });}
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Row(children:[Icon(Icons.movie_filter,color:Color(0xFF00D6A5)),SizedBox(width:9),Text('4K影视中心',style:TextStyle(fontWeight:FontWeight.w800))]),actions:[IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.refresh))]),
@@ -104,7 +104,7 @@ class DetailPage extends StatefulWidget { final Film film; final ArchiveApi api;
 class _DetailPageState extends State<DetailPage> {
   List<StreamSource> sources=[]; bool loading=true; String? error;
   @override void initState(){super.initState();_load();}
-  Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if(!mounted)return;setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if(!mounted)return;setState(() { loading=false; error=e.toString(); });}}
+  Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if (!mounted) { return; }setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if (!mounted) { return; }setState(() { loading=false; error=e.toString(); });}}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('影片详情')),body:ListView(padding:const EdgeInsets.all(18),children:[
     Container(height:180,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF174B4C),Color(0xFF1D2B43)])),child:const Icon(Icons.movie_creation_outlined,size:72,color:Color(0xFF80E6D0))),
     const SizedBox(height:18),Text(widget.film.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(widget.film.year,style:const TextStyle(color:Colors.white60)),
