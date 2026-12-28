@@ -47,8 +47,10 @@ class ArchiveApi {
     for(final raw in (data['files'] as List? ?? [])) {
       final f=raw as Map<String,dynamic>; final name=(f['name']??'').toString();
       final fmt=(f['format']??'').toString().toLowerCase(); final n=name.toLowerCase();
-      if((n.endsWith('.mp4')||n.endsWith('.m4v')) && !n.contains('sample') && !n.contains('thumb') &&
-        (fmt.contains('mpeg4')||fmt.contains('h.264')||fmt=='unknown'||fmt.isEmpty)) {
+      if ((n.endsWith('.mp4') || n.endsWith('.m4v')) &&
+          !n.contains('sample') &&
+          !n.contains('thumb') &&
+          (fmt.contains('mpeg4') || fmt.contains('h.264') || fmt == 'unknown' || fmt.isEmpty)) {
         found.add(StreamSource('$host/download/${Uri.encodeComponent(id)}/${Uri.encodeComponent(name)}',name));
       }
     }
