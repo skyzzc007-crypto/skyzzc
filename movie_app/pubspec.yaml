@@ -1,14 +1,16 @@
 name: fourk_movie_hub
-description: Cupfox movie discovery app for Android.
+description: Chinese new-release movie and TV discovery app.
 publish_to: 'none'
-version: 1.1.0+2
+version: 2.0.0+3
 environment:
   sdk: '>=3.7.0 <4.0.0'
   flutter: '>=3.29.0'
 dependencies:
   flutter:
     sdk: flutter
-  webview_flutter: ^4.10.0
+  http: ^1.3.0
+  shared_preferences: ^2.3.5
+  url_launcher: ^6.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
