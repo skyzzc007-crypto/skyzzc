@@ -9,20 +9,10 @@ import 'public_proxy_discovery.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Object? initError;
-  try {
-    await SingBox.instance.initialize(
-      const SingBoxOptions(
-        android: SingBoxAndroidOptions(
-          notificationTitle: 'FreeRoute VPN',
-          stopActionTitle: '断开连接',
-        ),
-      ),
-    );
-  } catch (error) {
-    initError = error;
-  }
-  runApp(FreeRouteApp(initError: initError));
+  // Render Flutter UI immediately. Native VPN/plugin startup must not block
+  // runApp(), otherwise a slow platform-channel initialization leaves users
+  // staring at the Android launch screen with no visible interface.
+  runApp(const FreeRouteApp());
 }
 
 class FreeRouteApp extends StatelessWidget {
@@ -78,6 +68,15 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     try {
+      await SingBox.instance.initialize(
+        const SingBoxOptions(
+          android: SingBoxAndroidOptions(
+            notificationTitle: 'FreeRoute VPN',
+            stopActionTitle: '断开连接',
+          ),
+        ),
+      ).timeout(const Duration(seconds: 25));
+      if (!mounted) return;
       _statusSub = SingBox.instance.watchConnectionStatus().listen((value) {
         if (mounted) setState(() => _status = value);
       }, onError: (Object error) {
