@@ -103,7 +103,7 @@ class _ShellState extends State<Shell> {
   }
   Future<void> save(String k,String r) async {
     final p=await SharedPreferences.getInstance(); await p.setString('tmdb_key',k); await p.setString('region',r);
-    if(mounted)setState(()=>{keyValue=k,region=r});
+    if(mounted)setState(() { keyValue=k; region=r; });
   }
   Future<void> favorite(Film f) async {
     final list=[...favorites];
@@ -174,7 +174,7 @@ class Search extends StatefulWidget {
 class _SearchState extends State<Search>{
   final controller=TextEditingController(); List<Film> items=[]; bool busy=false; String? error;
   Future<void> run(String q)async{
-    if(q.trim().isEmpty)return;setState(()=>{busy=true,error=null});
+    if(q.trim().isEmpty)return;setState(() { busy=true; error=null; });
     try{final found=await widget.api.search(q.trim());if(mounted)setState(()=>items=found);}
     catch(e){if(mounted)setState(()=>error=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
