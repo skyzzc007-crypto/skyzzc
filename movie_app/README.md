@@ -1,18 +1,15 @@
-# 4K影视中心
+# 茶杯狐影视 Android App
 
-独立 Flutter Android 应用，优先搜索 Internet Archive 中带有公共领域或 Creative Commons 开放许可标识的电影条目，并尝试播放可用 MP4 文件。
+本项目以 https://cupfoxx.com/ 为唯一主要影视目录与页面参考。
 
-- 中文影视搜索界面
-- 仅显示可识别开放许可标识的目录条目
-- 查询影片元数据并寻找 MP4 播放文件
-- Android 原生视频解码播放
-- 独立 movie-app 分支，不修改 VPN 主分支
+## 当前实现
 
-## 限制
-- 不抓取或转发未经授权的盗播源。
-- 具体条目的权利状态仍应核实上传者提供的许可信息。
-- 4K 仅在原始文件为 4K、网络带宽和手机解码能力足够时可用；不会将低清视频伪装成 4K。
-- MVP 当前解析 MP4；HLS、自适应码率、字幕和更多开放目录待后续迭代。
+- 使用 Android WebView 加载 cupfoxx.com 的实际网页内容。
+- 保留网站原有的搜索、分类、影视名称、海报、详情、剧集和来源页面。
+- 网站内的页面跳转继续留在 App 内，避免只做外部浏览器跳转。
+- 提供中文应用标题、加载进度、刷新、前进/后退和网络错误重试。
+- 不接入 Internet Archive；不请求 archive.org 的搜索、元数据、海报或播放文件。
 
+## 说明
 
-Build pipeline refreshed after correcting Dart syntax and removing the generated stale test scaffold. CI now formats and analyzes the app before compiling the ARM64 APK.
+当前版本采用网站页面承载方式，以保证目录信息来自真实站点，而不是本地虚构数据。播放线路、可播放性及第三方页面行为由 cupfoxx.com 和其链接的来源实际决定；本 App 不承诺所有来源在所有设备或网络环境下均可播放。
