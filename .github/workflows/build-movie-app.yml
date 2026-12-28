@@ -1,4 +1,5 @@
 name: Build 4K Movie Hub Android APK
+# Rebuild after analyzer fixes in movie_app/lib/main.dart
 
 on:
   push:
