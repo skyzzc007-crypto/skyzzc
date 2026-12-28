@@ -1,0 +1,131 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:video_player/video_player.dart';
+
+void main() => runApp(const MovieApp());
+
+class MovieApp extends StatelessWidget {
+  const MovieApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: '4K影视中心', debugShowCheckedModeBanner: false,
+    theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: const Color(0xFF090D16), colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00C8A0), brightness: Brightness.dark), useMaterial3: true),
+    home: const HomePage(),
+  );
+}
+
+class Film {
+  final String id, title, year, description, license;
+  const Film(this.id, this.title, this.year, this.description, this.license);
+  factory Film.fromJson(Map<String,dynamic> j) => Film(
+    (j['identifier'] ?? '').toString(), (j['title'] ?? j['identifier'] ?? '未命名影片').toString(),
+    (j['year'] ?? '').toString(), (j['description'] ?? '').toString(),
+    (j['licenseurl'] ?? j['rights'] ?? '').toString());
+}
+class StreamSource { final String url, name; const StreamSource(this.url,this.name); }
+
+class ArchiveApi {
+  static const host = 'https://archive.org';
+  Future<List<Film>> search(String term) async {
+    final q = term.trim().isEmpty ? 'mediatype:movies' : 'mediatype:movies AND title:("${term.trim()}")';
+    final uri = Uri.https('archive.org','/advancedsearch.php', {'q':q,'fl[]':'identifier,title,year,description,licenseurl,rights','rows':'80','page':'1','output':'json'});
+    final r = await http.get(uri).timeout(const Duration(seconds:20));
+    if (r.statusCode != 200) throw Exception('影视目录暂时无法访问（HTTP ${r.statusCode}）');
+    final docs = (jsonDecode(r.body)['response']['docs'] as List).cast<Map<String,dynamic>>();
+    return docs.map(Film.fromJson).where((f) => f.id.isNotEmpty && _openLicense(f.license)).toList();
+  }
+  bool _openLicense(String value) {
+    final s=value.toLowerCase();
+    return s.contains('creativecommons.org') || s.contains('public domain') || s.contains('publicdomain') || s.contains('creativecommons');
+  }
+  Future<List<StreamSource>> sources(String id) async {
+    final r=await http.get(Uri.parse('$host/metadata/${Uri.encodeComponent(id)}')).timeout(const Duration(seconds:20));
+    if(r.statusCode!=200) throw Exception('无法读取影片文件信息');
+    final data=jsonDecode(r.body) as Map<String,dynamic>;
+    final found=<StreamSource>[];
+    for(final raw in (data['files'] as List? ?? [])) {
+      final f=raw as Map<String,dynamic>; final name=(f['name']??'').toString();
+      final fmt=(f['format']??'').toString().toLowerCase(); final n=name.toLowerCase();
+      if((n.endsWith('.mp4')||n.endsWith('.m4v')) && !n.contains('sample') && !n.contains('thumb') &&
+        (fmt.contains('mpeg4')||fmt.contains('h.264')||fmt=='unknown'||fmt.isEmpty)) {
+        found.add(StreamSource('$host/download/${Uri.encodeComponent(id)}/${Uri.encodeComponent(name)}',name));
+      }
+    }
+    found.sort((a,b)=>a.name.length.compareTo(b.name.length));
+    return found.take(8).toList();
+  }
+}
+
+class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
+class _HomePageState extends State<HomePage> {
+  final api=ArchiveApi(), searchBox=TextEditingController();
+  List<Film> films=[]; bool loading=false; String? error; String category='精选';
+  @override void initState(){super.initState();_search('');}
+  @override void dispose(){searchBox.dispose();super.dispose();}
+  Future<void> _search(String q) async {
+    setState(() { loading=true; error=null; });
+    try { final items=await api.search(q); if(!mounted)return; setState(() { films=items; loading=false; error=items.isEmpty?'没有找到带明确开放许可标识的影片。可试试英文片名。':null; }); }
+    catch(e){if(!mounted)return;setState(() { loading=false; error=e.toString().replaceFirst('Exception: ',''); });}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Row(children:[Icon(Icons.movie_filter,color:Color(0xFF00D6A5)),SizedBox(width:9),Text('4K影视中心',style:TextStyle(fontWeight:FontWeight.w800))]),actions:[IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.refresh))]),
+    body:SafeArea(child:Column(children:[
+      Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF123D43),Color(0xFF18263B)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('发现免费正版影视',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+        const SizedBox(height:5),const Text('优先收录公共领域与开放许可影片',style:TextStyle(color:Colors.white70)),const SizedBox(height:14),
+        TextField(controller:searchBox,textInputAction:TextInputAction.search,onSubmitted:_search,decoration:InputDecoration(hintText:'搜索英文片名或关键词',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.arrow_forward)),filled:true,fillColor:const Color(0xFF0B1420),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+      ]))),
+      SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
+        for(final c in ['精选','电影','纪录片','动画']) Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(c),selected:category==c,onSelected:(_){setState(()=>category=c);_search(c=='精选'?'':c=='电影'?'film':c=='纪录片'?'documentary':'animation');})),
+      ])),
+      const SizedBox(height:8),
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,size:42,color:Colors.white54),const SizedBox(height:12),Text(error!,textAlign:TextAlign.center),const SizedBox(height:12),FilledButton(onPressed:()=>_search(searchBox.text),child:const Text('重试'))]))):GridView.builder(
+        padding:const EdgeInsets.fromLTRB(16,8,16,24),itemCount:films.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.72,crossAxisSpacing:12,mainAxisSpacing:12),
+        itemBuilder:(context,i)=>FilmTile(film:films[i],onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DetailPage(film:films[i],api:api)))),
+      )),
+    ])),
+    bottomNavigationBar:const SafeArea(child:Padding(padding:EdgeInsets.all(10),child:Text('来源：Internet Archive。仅显示带开放许可标识的条目。4K 取决于原始文件与设备能力。',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:Colors.white54)))),
+  );
+}
+
+class FilmTile extends StatelessWidget {
+  final Film film; final VoidCallback onTap;
+  const FilmTile({super.key,required this.film,required this.onTap});
+  @override Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Card(color:const Color(0xFF151D2B),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(color:const Color(0xFF202D40),borderRadius:BorderRadius.circular(12)),child:const Center(child:Icon(Icons.local_movies_outlined,size:48,color:Color(0xFF62DCC1))))),
+    const SizedBox(height:10),Text(film.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+    const SizedBox(height:4),Text(film.year.isEmpty?'开放许可资源':film.year,style:const TextStyle(color:Colors.white60,fontSize:12)),
+    const SizedBox(height:5),const Row(children:[Icon(Icons.verified_outlined,size:14,color:Color(0xFF00D6A5)),SizedBox(width:4),Text('开放许可',style:TextStyle(fontSize:11,color:Color(0xFF00D6A5)))]),
+  ]))));
+}
+
+class DetailPage extends StatefulWidget { final Film film; final ArchiveApi api; const DetailPage({super.key,required this.film,required this.api}); @override State<DetailPage> createState()=>_DetailPageState(); }
+class _DetailPageState extends State<DetailPage> {
+  List<StreamSource> sources=[]; bool loading=true; String? error;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if(!mounted)return;setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if(!mounted)return;setState(()=>{loading=false,error:e.toString()});}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('影片详情')),body:ListView(padding:const EdgeInsets.all(18),children:[
+    Container(height:180,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF174B4C),Color(0xFF1D2B43)])),child:const Icon(Icons.movie_creation_outlined,size:72,color:Color(0xFF80E6D0))),
+    const SizedBox(height:18),Text(widget.film.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(widget.film.year,style:const TextStyle(color:Colors.white60)),
+    const SizedBox(height:14),Text(widget.film.description.isEmpty?'暂无简介。':widget.film.description,maxLines:8,overflow:TextOverflow.ellipsis),
+    const SizedBox(height:18),const Text('可播放资源',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:8),
+    if(loading)const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator())),
+    if(error!=null)Text(error!,style:const TextStyle(color:Colors.orangeAccent)),
+    for(final s in sources)Card(color:const Color(0xFF151D2B),child:ListTile(leading:const Icon(Icons.play_circle_fill,color:Color(0xFF00D6A5)),title:Text(s.name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:const Text('原始文件画质；不会虚假放大为 4K'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PlayerPage(source:s))))),
+    const SizedBox(height:14),Text('许可信息：${widget.film.license.isEmpty?'未提供':widget.film.license}',style:const TextStyle(fontSize:11,color:Colors.white54)),
+    const SizedBox(height:8),Text('资源编号：${widget.film.id}',style:const TextStyle(fontSize:11,color:Colors.white38)),
+  ]));
+}
+
+class PlayerPage extends StatefulWidget { final StreamSource source; const PlayerPage({super.key,required this.source}); @override State<PlayerPage> createState()=>_PlayerPageState(); }
+class _PlayerPageState extends State<PlayerPage> {
+  VideoPlayerController? player; String? error; bool ready=false;
+  @override void initState(){super.initState();_init();}
+  Future<void> _init() async {try{final p=VideoPlayerController.networkUrl(Uri.parse(widget.source.url));player=p;await p.initialize().timeout(const Duration(seconds:35));if(!mounted)return;setState(()=>ready=true);await p.play();}catch(e){if(!mounted)return;setState(()=>error='播放失败：${e.toString()}');}}
+  @override void dispose(){player?.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('在线播放')),body:Center(child:Padding(padding:const EdgeInsets.all(16),child:error!=null?Text(error!,textAlign:TextAlign.center):!ready?const CircularProgressIndicator():AspectRatio(aspectRatio:player!.value.aspectRatio,child:Stack(alignment:Alignment.bottomCenter,children:[
+    VideoPlayer(player!),VideoProgressIndicator(player!,allowScrubbing:true,padding:const EdgeInsets.all(12)),
+    Center(child:IconButton.filledTonal(onPressed:()=>setState(()=>player!.value.isPlaying?player!.pause():player!.play()),iconSize:42,icon:Icon(player!.value.isPlaying?Icons.pause:Icons.play_arrow))),
+  ]))))));
+}
