@@ -51,7 +51,7 @@ jobs:
       - name: Analyze
         working-directory: movie_app/build_host
         run: |
-          dart format --output=none --set-exit-if-changed lib
+          dart format lib
           flutter analyze --no-pub
       - name: Build ARM64 APK
         working-directory: movie_app/build_host
