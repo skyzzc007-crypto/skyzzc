@@ -31,7 +31,7 @@ class ArchiveApi {
 
   Future<List<Film>> search(String term) async {
     final cleaned = term.trim();
-    final safeTerm = cleaned.replaceAll(RegExp(r'([+\\-&|!(){}\\[\\]^"~*?:\\\\/])'), r'\\$1');
+    final safeTerm = cleaned.replaceAll('"', ' ').trim();
     final queries = <String>[
       if (cleaned.isEmpty) 'mediatype:movies'
       else 'mediatype:movies AND (title:("$safeTerm") OR description:("$safeTerm"))',
@@ -61,13 +61,6 @@ class ArchiveApi {
     }
     if (byId.isEmpty && lastError != null) throw Exception('暂时无法连接影视目录，请检查网络后重试。');
     return byId.values.toList();
-  }
-
-  bool _openLicense(String value) {
-    final s = value.toLowerCase();
-    return s.contains('creativecommons.org') ||
-        s.contains('publicdomain') ||
-        s.contains('public domain');
   }
 
   Future<List<StreamSource>> sources(String id) async {
