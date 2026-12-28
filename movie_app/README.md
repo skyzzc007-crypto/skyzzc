@@ -13,3 +13,6 @@
 - 具体条目的权利状态仍应核实上传者提供的许可信息。
 - 4K 仅在原始文件为 4K、网络带宽和手机解码能力足够时可用；不会将低清视频伪装成 4K。
 - MVP 当前解析 MP4；HLS、自适应码率、字幕和更多开放目录待后续迭代。
+
+
+Build pipeline refreshed after correcting Dart syntax and removing the generated stale test scaffold. CI now formats and analyzes the app before compiling the ARM64 APK.
