@@ -1,0 +1,65 @@
+name: Build FreeRoute Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freeroute-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - name: Generate Android host project
+        run: flutter create --platforms=android --org com.freeroute --project-name freeroute build_host
+      - name: Copy sources and configure Android
+        run: |
+          cp pubspec.yaml build_host/pubspec.yaml
+          cp analysis_options.yaml build_host/analysis_options.yaml
+          cp -R lib build_host/lib
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' build_host/android/app/build.gradle.kts
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/' build_host/android/app/build.gradle.kts
+          sed -i 's/android:label="freeroute"/android:label="FreeRoute VPN"/' build_host/android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' build_host/android/app/src/main/AndroidManifest.xml || sed -i '/<manifest[^>]*>/a\    <uses-permission android:name="android.permission.INTERNET" />' build_host/android/app/src/main/AndroidManifest.xml
+      - name: Resolve dependencies
+        working-directory: build_host
+        run: flutter pub get
+      - name: Analyze
+        working-directory: build_host
+        run: flutter analyze --no-pub
+      - name: Test
+        working-directory: build_host
+        run: flutter test --no-pub
+      - name: Build ARM64 APK
+        working-directory: build_host
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - name: Verify and checksum
+        run: |
+          APK=build_host/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -s "$APK"
+          sha256sum "$APK" > build_host/build/app/outputs/flutter-apk/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeRoute-Android-APKs
+          path: |
+            build_host/build/app/outputs/flutter-apk/*.apk
+            build_host/build/app/outputs/flutter-apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
