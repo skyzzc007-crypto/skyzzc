@@ -49,6 +49,9 @@ jobs:
       - name: Resolve dependencies
         working-directory: build_host
         run: flutter pub get
+      - name: Run unit tests
+        working-directory: build_host
+        run: flutter test --no-pub
       - name: Analyze
         working-directory: build_host
         run: flutter analyze --no-pub
