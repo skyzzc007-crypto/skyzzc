@@ -52,6 +52,7 @@ class _HomePageState extends State<HomePage> {
   bool _busy = false;
   bool _ready = false;
   String _version = '读取中…';
+  String? _speedSummary;
 
   bool get _connected => _status == SingBoxConnectionStatus.connected;
   bool get _transitioning => _status?.isTransitioning ?? false;
@@ -205,6 +206,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _disconnect() => _run(() => SingBox.instance.disconnect());
 
+  Future<void> _testCurrentSpeed() => _run(() async {
+        final result = await SingBox.instance.testSpeed();
+        if (!mounted) return;
+        setState(() => _speedSummary =
+            '下载 ${result.downloadMbps.toStringAsFixed(1)} Mbps · 上传 ${result.uploadMbps.toStringAsFixed(1)} Mbps');
+      });
+
   String _rate(num? bytes) {
     final value = (bytes ?? 0).toDouble();
     if (value >= 1048576) return '${(value / 1048576).toStringAsFixed(1)} MB/s';
@@ -262,6 +270,19 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.travel_explore),
               label: const Text('自动搜寻免费公开节点并测速连接'),
             ),
+            if (active) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _testCurrentSpeed,
+                icon: const Icon(Icons.speed),
+                label: Text(_busy ? '测速中…' : '测试当前线路实际网速'),
+              ),
+              if (_speedSummary != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(_speedSummary!, textAlign: TextAlign.center),
+                ),
+            ],
             const SizedBox(height: 18),
             Text('导入节点配置', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
