@@ -141,6 +141,22 @@ class _HomePageState extends State<HomePage> {
       SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
         for(final c in ['精选','电影','纪录片','动画']) Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(c),selected:category==c,onSelected:(_){setState(()=>category=c);_search(c=='精选'?'':c=='电影'?'film':c=='纪录片'?'documentary':'animation');})),
       ])),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('主流平台官方搜索', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            _platformSearchChip(context, '优酷', 'https://so.youku.com/search_video/q_'),
+            _platformSearchChip(context, '腾讯视频', 'https://v.qq.com/x/search/?q='),
+            _platformSearchChip(context, '爱奇艺', 'https://so.iqiyi.com/so/q_'),
+            _platformSearchChip(context, '哔哩哔哩', 'https://search.bilibili.com/all?keyword='),
+          ]),
+          const SizedBox(height: 4),
+          const Text('点击后在官方平台页面搜索；是否免费及可用画质以平台页面实际标注为准。',
+            style: TextStyle(fontSize: 10, color: Colors.white54)),
+        ]),
+      ),
       const SizedBox(height:8),
       Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,size:42,color:Colors.white54),const SizedBox(height:12),Text(error!,textAlign:TextAlign.center),const SizedBox(height:12),FilledButton(onPressed:()=>_search(searchBox.text),child:const Text('重试'))]))):GridView.builder(
         padding:const EdgeInsets.fromLTRB(16,8,16,24),itemCount:films.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.72,crossAxisSpacing:12,mainAxisSpacing:12),
@@ -148,6 +164,31 @@ class _HomePageState extends State<HomePage> {
       )),
     ])),
     bottomNavigationBar:const SafeArea(child:Padding(padding:EdgeInsets.all(10),child:Text('目录：Internet Archive。搜索结果可能缺少版权信息；仅对可确认开放许可的文件提供应用内播放。4K 取决于原始文件与设备能力。',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:Colors.white54)))),
+  );
+}
+
+
+Widget _platformSearchChip(BuildContext context, String name, String baseUrl) {
+  return ActionChip(
+    label: Text(name),
+    avatar: const Icon(Icons.open_in_new, size: 14),
+    onPressed: () async {
+      final state = context.findAncestorStateOfType<_HomePageState>();
+      final keyword = state?.searchBox.text.trim() ?? '';
+      if (keyword.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('请先输入电影名称或关键词')),
+        );
+        return;
+      }
+      final uri = Uri.parse('$baseUrl${Uri.encodeComponent(keyword)}');
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('暂时无法打开$name，请检查网络')),
+        );
+      }
+    },
   );
 }
 
