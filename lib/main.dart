@@ -58,15 +58,15 @@ class _HomePageState extends State<HomePage> {
 
   String get _statusText {
     if (!_ready) return '正在初始化 VPN 核心…';
-    switch (_status) {
-      case SingBoxConnectionStatus.connected:
+    switch (_status?.name) {
+      case 'connected':
         return '已连接';
-      case SingBoxConnectionStatus.disconnected:
-        return '未连接';
-      case SingBoxConnectionStatus.connecting:
+      case 'connecting':
         return '正在连接…';
-      case SingBoxConnectionStatus.disconnecting:
+      case 'disconnecting':
         return '正在断开…';
+      case 'disconnected':
+        return '未连接';
       case null:
         return '状态未知';
       default:
