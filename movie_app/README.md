@@ -1,18 +1,19 @@
-# 新片影视 Android App
+# 全球影视 HD
 
-本项目不再依赖茶杯狐或任何单一影视网站，也不使用 Internet Archive。
+Android Flutter 影视发现与合法播放入口聚合应用。
 
-- 独立 Flutter 中文界面，不是 WebView 套壳。
-- 优先展示本周热门、正在上映、近一年新片、热播剧集和即将上映内容。
-- TMDB API 提供影视资料、海报、上映日期、搜索和地区官方观看渠道。
-- 按地区显示会员、免费、租赁、购买等官方观看入口。
-- 不虚构播放源，不把未核实清晰度标为 4K。
-- 不包含 archive.org 搜索、元数据、海报或播放地址。
+## 当前功能
+- 简体中文界面。
+- TMDB 影视目录、搜索、海报、上映信息和地区官方观看渠道。
+- 本地收藏、地区设置和用户自带 TMDB API Key。
+- 优酷、腾讯视频、爱奇艺、哔哩哔哩、芒果 TV、1905电影网官方搜索入口。
+- 授权来源适配接口与 HLS/MP4 内置播放器基础组件。
 
-首次启动需在“影视数据源”设置中粘贴自己的 TMDB API Key，可在 https://www.themoviedb.org/settings/api 申请。Key 仅保存在设备本地，不写入仓库。默认地区为中国大陆，可切换日本、美国、香港、台湾。
+## 播放来源边界
+TMDB 提供影视元数据及部分官方观看渠道信息，不托管电影视频。平台网页入口不会被伪装成可直接播放的线路。内置播放器只接受已配置授权适配器返回的 HTTPS HLS/MP4 直链；不会抓取登录后页面、绕过 DRM、付费墙、地域限制或访问控制。当前尚未配置任何可直接播放的第三方授权适配器，因此不能宣称已具备全网多线路播放。
 
-TMDB 只提供资料和部分平台观看入口，不托管电影视频。实际可看性、会员要求和清晰度以平台页面为准；本版本不提供未经授权的第三方视频文件。
+## 配置
+首次启动需在“影视数据源”设置中粘贴自己的 TMDB API Key。密钥保存在设备本地，不写入仓库。可在 TMDB 官网申请：https://www.themoviedb.org/settings/api
 
-
-## Active development branch
-Build and feature work for the current release continues on `global-movies-hd`; the VPN application remains separate on `main`. The first milestone validates the Chinese UI, current-release discovery, search, local settings, and official watch-provider links before adding licensed direct-play adapters.
+## 构建
+项目构建由 GitHub Actions 的 build-movie-app.yml 工作流执行，输出 Android ARM64 APK。
