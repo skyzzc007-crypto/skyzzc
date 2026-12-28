@@ -41,7 +41,7 @@ class ArchiveApi {
   }
   Future<List<StreamSource>> sources(String id) async {
     final r=await http.get(Uri.parse('$host/metadata/${Uri.encodeComponent(id)}')).timeout(const Duration(seconds:20));
-    if(r.statusCode!=200) throw Exception('无法读取影片文件信息');
+    if (r.statusCode != 200) { throw Exception('无法读取影片文件信息'); }
     final data=jsonDecode(r.body) as Map<String,dynamic>;
     final found=<StreamSource>[];
     for(final raw in (data['files'] as List? ?? [])) {
