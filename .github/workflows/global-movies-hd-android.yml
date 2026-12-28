@@ -1,0 +1,52 @@
+name: Build Global Movies HD Android APK
+
+on:
+  push:
+    branches: [global-movies-hd]
+    paths:
+      - 'apps/global_movies_hd/**'
+      - '.github/workflows/global-movies-hd-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - name: Generate Android project scaffold
+        run: flutter create --platforms=android --org com.globalmovieshd --project-name global_movies_hd /tmp/global_movies_hd_template
+      - name: Attach Android scaffold
+        run: cp -R /tmp/global_movies_hd_template/android apps/global_movies_hd/android
+      - name: Resolve dependencies
+        working-directory: apps/global_movies_hd
+        run: flutter pub get
+      - name: Analyze
+        working-directory: apps/global_movies_hd
+        run: flutter analyze
+      - name: Run tests
+        working-directory: apps/global_movies_hd
+        run: flutter test
+      - name: Build release APK
+        working-directory: apps/global_movies_hd
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Global-Movies-HD-Android-APK
+          path: apps/global_movies_hd/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
