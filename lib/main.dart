@@ -115,6 +115,21 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ).timeout(const Duration(seconds: 25));
+      final savedRouting = jsonDecode(
+        await SingBox.instance.exportRoutingRules(),
+      ) as Map<String, dynamic>;
+      final savedMode = savedRouting['mode']?.toString();
+      final savedDomains =
+          savedRouting['proxyDomains'] ?? savedRouting['proxy_domains'];
+      if (savedMode != null) {
+        _routingMode = SingBoxRoutingMode.values.firstWhere(
+          (mode) => mode.name == savedMode,
+          orElse: () => SingBoxRoutingMode.proxyAll,
+        );
+      }
+      if (savedDomains is List) {
+        _proxyDomains.text = savedDomains.join(', ');
+      }
       if (!mounted) return;
       _statusSub = SingBox.instance.watchConnectionStatus().listen((value) {
         if (mounted) setState(() => _status = value);
