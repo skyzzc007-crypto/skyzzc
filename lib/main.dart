@@ -21,7 +21,7 @@ class FreeRouteApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'FreeRoute VPN',
+        title: 'FreeRoute 免费代理',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B5B)),
@@ -55,6 +55,24 @@ class _HomePageState extends State<HomePage> {
 
   bool get _connected => _status == SingBoxConnectionStatus.connected;
   bool get _transitioning => _status?.isTransitioning ?? false;
+
+  String get _statusText {
+    if (!_ready) return '正在初始化 VPN 核心…';
+    switch (_status) {
+      case SingBoxConnectionStatus.connected:
+        return '已连接';
+      case SingBoxConnectionStatus.disconnected:
+        return '未连接';
+      case SingBoxConnectionStatus.connecting:
+        return '正在连接…';
+      case SingBoxConnectionStatus.disconnecting:
+        return '正在断开…';
+      case null:
+        return '状态未知';
+      default:
+        return '状态未知';
+    }
+  }
 
   @override
   void initState() {
@@ -207,7 +225,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final active = _connected;
     return Scaffold(
-      appBar: AppBar(title: const Text('FreeRoute VPN')),
+      appBar: AppBar(title: const Text('FreeRoute 免费代理')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -222,7 +240,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 8),
                     Text(active ? 'VPN 运行中' : 'VPN 未连接',
                         style: Theme.of(context).textTheme.headlineSmall),
-                    Text(_status?.name ?? (_ready ? 'disconnected' : '初始化中')),
+                    Text(_statusText),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
@@ -294,7 +312,7 @@ class _HomePageState extends State<HomePage> {
                 child: Text('错误：$_error',
                     style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
-            Text('sing-box 核心版本：$_version'),
+            Text('代理核心版本：$_version'),
             if (active && _stats != null)
               ListTile(
                 leading: const Icon(Icons.download),
