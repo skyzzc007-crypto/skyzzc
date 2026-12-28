@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const MovieApp());
 
@@ -31,56 +32,35 @@ class ArchiveApi {
   Future<List<Film>> search(String term) async {
     final cleaned = term.trim();
     final safeTerm = cleaned.replaceAll(RegExp(r'([+\\-&|!(){}\\[\\]^"~*?:\\\\/])'), r'\\$1');
-    final licenseFilter = '(licenseurl:*publicdomain* OR licenseurl:*creativecommons.org*)';
     final queries = <String>[
-      cleaned.isEmpty
-          ? 'mediatype:movies AND $licenseFilter'
-          : 'mediatype:movies AND title:("$safeTerm") AND $licenseFilter',
-      if (cleaned.isEmpty)
-        'collection:prelinger AND mediatype:movies AND licenseurl:*publicdomain*'
-      else
-        'collection:prelinger AND mediatype:movies AND title:("$safeTerm") AND licenseurl:*publicdomain*',
+      if (cleaned.isEmpty) 'mediatype:movies'
+      else 'mediatype:movies AND (title:("$safeTerm") OR description:("$safeTerm"))',
+      if (cleaned.isEmpty) 'collection:prelinger AND mediatype:movies'
+      else 'collection:prelinger AND mediatype:movies AND (title:("$safeTerm") OR description:("$safeTerm"))',
     ];
-
     final byId = <String, Film>{};
     Object? lastError;
     for (final q in queries) {
       try {
         final uri = Uri.https('archive.org', '/advancedsearch.php', {
-          'q': q,
-          'fl[]': 'identifier,title,year,description,licenseurl,rights',
-          'rows': '60',
-          'page': '1',
-          'output': 'json',
-          'sort[]': 'downloads desc',
+          'q': q, 'fl[]': 'identifier,title,year,description,licenseurl,rights',
+          'rows': '60', 'page': '1', 'output': 'json', 'sort[]': 'downloads desc',
         });
-        final response = await http.get(uri).timeout(const Duration(seconds: 25));
-        if (response.statusCode != 200) {
-          throw Exception('影视目录暂时无法访问（HTTP ${response.statusCode}）');
-        }
+        final response = await http.get(uri, headers: {'User-Agent': '4KMovieHub/1.1'})
+            .timeout(const Duration(seconds: 25));
+        if (response.statusCode != 200) throw Exception('影视目录暂时无法访问（HTTP ${response.statusCode}）');
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        final responseData = decoded['response'] as Map<String, dynamic>?;
-        final rawDocs = responseData?['docs'] as List? ?? const [];
-        for (final raw in rawDocs) {
+        final docs = (decoded['response'] as Map<String, dynamic>?)?['docs'] as List? ?? const [];
+        for (final raw in docs) {
           if (raw is! Map<String, dynamic>) continue;
           final film = Film.fromJson(raw);
-          if (film.id.isNotEmpty && _openLicense(film.license)) {
-            byId.putIfAbsent(film.id, () => film);
-          }
+          if (film.id.isNotEmpty) byId.putIfAbsent(film.id, () => film);
         }
-        if (byId.length >= 12) break;
-      } catch (e) {
-        lastError = e;
-      }
+        if (byId.length >= 30) break;
+      } catch (e) { lastError = e; }
     }
-    if (byId.isEmpty && lastError != null) {
-      throw Exception('暂时无法连接影视目录，请检查网络后重试。');
-    }
-    final results = byId.values.toList();
-    if (cleaned.isEmpty) {
-      results.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    }
-    return results;
+    if (byId.isEmpty && lastError != null) throw Exception('暂时无法连接影视目录，请检查网络后重试。');
+    return byId.values.toList();
   }
 
   bool _openLicense(String value) {
@@ -127,12 +107,15 @@ class _HomePageState extends State<HomePage> {
     catch(e){if (!mounted) { return; }setState(() { loading=false; error=e.toString().replaceFirst('Exception: ',''); });}
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Row(children:[Icon(Icons.movie_filter,color:Color(0xFF00D6A5)),SizedBox(width:9),Text('4K影视中心',style:TextStyle(fontWeight:FontWeight.w800))]),actions:[IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.refresh))]),
+    appBar:AppBar(title:const Row(children:[Icon(Icons.movie_filter,color:Color(0xFF00D6A5)),SizedBox(width:9),Text('4K影视中心',style:TextStyle(fontWeight:FontWeight.w800))]),actions:[
+      IconButton(tooltip:'全网网页搜索',onPressed:() async { final q=searchBox.text.trim(); if(q.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('请先输入影片名称')));return;} final uri=Uri.https('www.google.com','/search',{'q':'电影 $q 在线观看 官方 免费'}); await launchUrl(uri,mode:LaunchMode.externalApplication); },icon:const Icon(Icons.travel_explore)),
+      IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.refresh))
+    ]),
     body:SafeArea(child:Column(children:[
       Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF123D43),Color(0xFF18263B)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('发现免费正版影视',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-        const SizedBox(height:5),const Text('优先收录公共领域与开放许可影片',style:TextStyle(color:Colors.white70)),const SizedBox(height:14),
-        TextField(controller:searchBox,textInputAction:TextInputAction.search,onSubmitted:_search,decoration:InputDecoration(hintText:'搜索英文片名或关键词',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.arrow_forward)),filled:true,fillColor:const Color(0xFF0B1420),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+        const Text('全网影视发现',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+        const SizedBox(height:5),const Text('扩大搜索范围；播放能力按来源与权限状态判断',style:TextStyle(color:Colors.white70)),const SizedBox(height:14),
+        TextField(controller:searchBox,textInputAction:TextInputAction.search,onSubmitted:_search,decoration:InputDecoration(hintText:'搜索中英文片名或关键词',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()=>_search(searchBox.text),icon:const Icon(Icons.arrow_forward)),filled:true,fillColor:const Color(0xFF0B1420),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
       ]))),
       SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
         for(final c in ['精选','电影','纪录片','动画']) Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(c),selected:category==c,onSelected:(_){setState(()=>category=c);_search(c=='精选'?'':c=='电影'?'film':c=='纪录片'?'documentary':'animation');})),
@@ -143,7 +126,7 @@ class _HomePageState extends State<HomePage> {
         itemBuilder:(context,i)=>FilmTile(film:films[i],onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DetailPage(film:films[i],api:api)))),
       )),
     ])),
-    bottomNavigationBar:const SafeArea(child:Padding(padding:EdgeInsets.all(10),child:Text('来源：Internet Archive。仅显示带开放许可标识的条目。4K 取决于原始文件与设备能力。',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:Colors.white54)))),
+    bottomNavigationBar:const SafeArea(child:Padding(padding:EdgeInsets.all(10),child:Text('目录：Internet Archive。搜索结果可能缺少版权信息；仅对可确认开放许可的文件提供应用内播放。4K 取决于原始文件与设备能力。',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:Colors.white54)))),
   );
 }
 
@@ -154,9 +137,11 @@ class FilmTile extends StatelessWidget {
     Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(color:const Color(0xFF202D40),borderRadius:BorderRadius.circular(12)),child:const Center(child:Icon(Icons.local_movies_outlined,size:48,color:Color(0xFF62DCC1))))),
     const SizedBox(height:10),Text(film.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
     const SizedBox(height:4),Text(film.year.isEmpty?'开放许可资源':film.year,style:const TextStyle(color:Colors.white60,fontSize:12)),
-    const SizedBox(height:5),const Row(children:[Icon(Icons.verified_outlined,size:14,color:Color(0xFF00D6A5)),SizedBox(width:4),Text('开放许可',style:TextStyle(fontSize:11,color:Color(0xFF00D6A5)))]),
+    const SizedBox(height:5),Row(children:[Icon(_isOpenLicense(film.license)?Icons.verified_outlined:Icons.info_outline,size:14,color:_isOpenLicense(film.license)?const Color(0xFF00D6A5):Colors.orangeAccent),const SizedBox(width:4),Text(film.license.isEmpty?'许可信息未注明':(_isOpenLicense(film.license)?'开放许可标记':'需核实播放权限'),style:const TextStyle(fontSize:11,color:Colors.white70))]),
   ]))));
 }
+
+bool _isOpenLicense(String value) { final v=value.toLowerCase(); return v.contains('creativecommons.org') || v.contains('publicdomain') || v.contains('public domain'); }
 
 class DetailPage extends StatefulWidget { final Film film; final ArchiveApi api; const DetailPage({super.key,required this.film,required this.api}); @override State<DetailPage> createState()=>_DetailPageState(); }
 class _DetailPageState extends State<DetailPage> {
@@ -168,9 +153,19 @@ class _DetailPageState extends State<DetailPage> {
     const SizedBox(height:18),Text(widget.film.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(widget.film.year,style:const TextStyle(color:Colors.white60)),
     const SizedBox(height:14),Text(widget.film.description.isEmpty?'暂无简介。':widget.film.description,maxLines:8,overflow:TextOverflow.ellipsis),
     const SizedBox(height:18),const Text('可播放资源',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:8),
-    if(loading)const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator())),
-    if(error!=null)Text(error!,style:const TextStyle(color:Colors.orangeAccent)),
-    for(final s in sources)Card(color:const Color(0xFF151D2B),child:ListTile(leading:const Icon(Icons.play_circle_fill,color:Color(0xFF00D6A5)),title:Text(s.name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:const Text('原始文件画质；不会虚假放大为 4K'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PlayerPage(source:s))))),
+    if (!_isOpenLicense(widget.film.license)) Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.orange.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)),
+      child: const Text('该条目的许可信息不足以确认可在应用内播放。你可以查看原始来源页面及其使用条款。', style: TextStyle(color: Colors.orangeAccent)),
+    ),
+    if (!_isOpenLicense(widget.film.license)) OutlinedButton.icon(
+      onPressed: () => launchUrl(Uri.parse('https://archive.org/details/${Uri.encodeComponent(widget.film.id)}'), mode: LaunchMode.externalApplication),
+      icon: const Icon(Icons.open_in_new), label: const Text('打开原始资源页面'),
+    ),
+
+    if(loading && _isOpenLicense(widget.film.license))const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator())),
+    if(error!=null && _isOpenLicense(widget.film.license))Text(error!,style:const TextStyle(color:Colors.orangeAccent)),
+    if(_isOpenLicense(widget.film.license)) for(final s in sources)Card(color:const Color(0xFF151D2B),child:ListTile(leading:const Icon(Icons.play_circle_fill,color:Color(0xFF00D6A5)),title:Text(s.name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:const Text('原始文件画质；不会虚假放大为 4K'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PlayerPage(source:s))))),
     const SizedBox(height:14),Text('许可信息：${widget.film.license.isEmpty?'未提供':widget.film.license}',style:const TextStyle(fontSize:11,color:Colors.white54)),
     const SizedBox(height:8),Text('资源编号：${widget.film.id}',style:const TextStyle(fontSize:11,color:Colors.white38)),
   ]));
