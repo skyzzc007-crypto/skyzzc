@@ -1,0 +1,14 @@
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.build_host/
+build_host/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
