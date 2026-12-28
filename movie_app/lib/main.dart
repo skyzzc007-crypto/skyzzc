@@ -19,6 +19,7 @@ class MovieApp extends StatelessWidget {
 class Film {
   final String id, title, year, description, license;
   const Film(this.id, this.title, this.year, this.description, this.license);
+  String get posterUrl => 'https://archive.org/services/img/${Uri.encodeComponent(id)}';
   factory Film.fromJson(Map<String,dynamic> j) => Film(
     (j['identifier'] ?? '').toString(), (j['title'] ?? j['identifier'] ?? '未命名影片').toString(),
     (j['year'] ?? '').toString(), (j['description'] ?? '').toString(),
@@ -88,6 +89,33 @@ class ArchiveApi {
   }
 }
 
+Widget _posterFallback({double iconSize = 48}) => Container(
+  color: const Color(0xFF202D40),
+  alignment: Alignment.center,
+  child: Icon(Icons.local_movies_outlined, size: iconSize, color: const Color(0xFF62DCC1)),
+);
+
+class ArchivePoster extends StatelessWidget {
+  final Film film;
+  final double? height;
+  const ArchivePoster({super.key, required this.film, this.height});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: height,
+    child: Image.network(
+      film.posterUrl,
+      fit: BoxFit.cover,
+      headers: const {'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'},
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : _posterFallback(),
+      errorBuilder: (context, error, stack) => _posterFallback(),
+    ),
+  );
+}
+
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
 class _HomePageState extends State<HomePage> {
   final api=ArchiveApi(), searchBox=TextEditingController();
@@ -126,8 +154,8 @@ class _HomePageState extends State<HomePage> {
 class FilmTile extends StatelessWidget {
   final Film film; final VoidCallback onTap;
   const FilmTile({super.key,required this.film,required this.onTap});
-  @override Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Card(color:const Color(0xFF151D2B),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(color:const Color(0xFF202D40),borderRadius:BorderRadius.circular(12)),child:const Center(child:Icon(Icons.local_movies_outlined,size:48,color:Color(0xFF62DCC1))))),
+  @override Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Card(color:const Color(0xFF151D2B),clipBehavior:Clip.antiAlias,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(12),child:ArchivePoster(film:film))),
     const SizedBox(height:10),Text(film.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
     const SizedBox(height:4),Text(film.year.isEmpty?'开放许可资源':film.year,style:const TextStyle(color:Colors.white60,fontSize:12)),
     const SizedBox(height:5),Row(children:[Icon(_isOpenLicense(film.license)?Icons.verified_outlined:Icons.info_outline,size:14,color:_isOpenLicense(film.license)?const Color(0xFF00D6A5):Colors.orangeAccent),const SizedBox(width:4),Text(film.license.isEmpty?'许可信息未注明':(_isOpenLicense(film.license)?'开放许可标记':'需核实播放权限'),style:const TextStyle(fontSize:11,color:Colors.white70))]),
@@ -142,7 +170,7 @@ class _DetailPageState extends State<DetailPage> {
   @override void initState(){super.initState();_load();}
   Future<void> _load() async {try{final s=await widget.api.sources(widget.film.id);if (!mounted) { return; }setState(() { sources=s; loading=false; error=s.isEmpty?'没有找到可直接播放的 MP4 文件。':null; });}catch(e){if (!mounted) { return; }setState(() { loading=false; error=e.toString(); });}}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('影片详情')),body:ListView(padding:const EdgeInsets.all(18),children:[
-    Container(height:180,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xFF174B4C),Color(0xFF1D2B43)])),child:const Icon(Icons.movie_creation_outlined,size:72,color:Color(0xFF80E6D0))),
+    ClipRRect(borderRadius:BorderRadius.circular(18),child:ArchivePoster(film:widget.film,height:180)),
     const SizedBox(height:18),Text(widget.film.title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(widget.film.year,style:const TextStyle(color:Colors.white60)),
     const SizedBox(height:14),Text(widget.film.description.isEmpty?'暂无简介。':widget.film.description,maxLines:8,overflow:TextOverflow.ellipsis),
     const SizedBox(height:18),const Text('可播放资源',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:8),
@@ -155,7 +183,6 @@ class _DetailPageState extends State<DetailPage> {
       onPressed: () => launchUrl(Uri.parse('https://archive.org/details/${Uri.encodeComponent(widget.film.id)}'), mode: LaunchMode.externalApplication),
       icon: const Icon(Icons.open_in_new), label: const Text('打开原始资源页面'),
     ),
-
     if(loading && _isOpenLicense(widget.film.license))const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator())),
     if(error!=null && _isOpenLicense(widget.film.license))Text(error!,style:const TextStyle(color:Colors.orangeAccent)),
     if(_isOpenLicense(widget.film.license)) for(final s in sources)Card(color:const Color(0xFF151D2B),child:ListTile(leading:const Icon(Icons.play_circle_fill,color:Color(0xFF00D6A5)),title:Text(s.name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:const Text('原始文件画质；不会虚假放大为 4K'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PlayerPage(source:s))))),
