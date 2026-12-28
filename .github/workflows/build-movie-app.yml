@@ -3,7 +3,7 @@ name: Build 4K Movie Hub Android APK
 
 on:
   push:
-    branches: [movie-app]
+    branches: [global-movies-hd]
     paths:
       - 'movie_app/**'
       - '.github/workflows/build-movie-app.yml'
