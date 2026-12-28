@@ -27,34 +27,90 @@ class StreamSource { final String url, name; const StreamSource(this.url,this.na
 
 class ArchiveApi {
   static const host = 'https://archive.org';
+
   Future<List<Film>> search(String term) async {
-    final q = term.trim().isEmpty ? 'mediatype:movies' : 'mediatype:movies AND title:("${term.trim()}")';
-    final uri = Uri.https('archive.org','/advancedsearch.php', {'q':q,'fl[]':'identifier,title,year,description,licenseurl,rights','rows':'80','page':'1','output':'json'});
-    final r = await http.get(uri).timeout(const Duration(seconds:20));
-    if (r.statusCode != 200) throw Exception('影视目录暂时无法访问（HTTP ${r.statusCode}）');
-    final docs = (jsonDecode(r.body)['response']['docs'] as List).cast<Map<String,dynamic>>();
-    return docs.map(Film.fromJson).where((f) => f.id.isNotEmpty && _openLicense(f.license)).toList();
+    final cleaned = term.trim();
+    final safeTerm = cleaned.replaceAll(RegExp(r'([+\\-&|!(){}\\[\\]^"~*?:\\\\/])'), r'\\$1');
+    final licenseFilter = '(licenseurl:*publicdomain* OR licenseurl:*creativecommons.org*)';
+    final queries = <String>[
+      cleaned.isEmpty
+          ? 'mediatype:movies AND $licenseFilter'
+          : 'mediatype:movies AND title:("$safeTerm") AND $licenseFilter',
+      if (cleaned.isEmpty)
+        'collection:prelinger AND mediatype:movies AND licenseurl:*publicdomain*'
+      else
+        'collection:prelinger AND mediatype:movies AND title:("$safeTerm") AND licenseurl:*publicdomain*',
+    ];
+
+    final byId = <String, Film>{};
+    Object? lastError;
+    for (final q in queries) {
+      try {
+        final uri = Uri.https('archive.org', '/advancedsearch.php', {
+          'q': q,
+          'fl[]': 'identifier,title,year,description,licenseurl,rights',
+          'rows': '60',
+          'page': '1',
+          'output': 'json',
+          'sort[]': 'downloads desc',
+        });
+        final response = await http.get(uri).timeout(const Duration(seconds: 25));
+        if (response.statusCode != 200) {
+          throw Exception('影视目录暂时无法访问（HTTP ${response.statusCode}）');
+        }
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final responseData = decoded['response'] as Map<String, dynamic>?;
+        final rawDocs = responseData?['docs'] as List? ?? const [];
+        for (final raw in rawDocs) {
+          if (raw is! Map<String, dynamic>) continue;
+          final film = Film.fromJson(raw);
+          if (film.id.isNotEmpty && _openLicense(film.license)) {
+            byId.putIfAbsent(film.id, () => film);
+          }
+        }
+        if (byId.length >= 12) break;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (byId.isEmpty && lastError != null) {
+      throw Exception('暂时无法连接影视目录，请检查网络后重试。');
+    }
+    final results = byId.values.toList();
+    if (cleaned.isEmpty) {
+      results.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    }
+    return results;
   }
+
   bool _openLicense(String value) {
-    final s=value.toLowerCase();
-    return s.contains('creativecommons.org') || s.contains('public domain') || s.contains('publicdomain') || s.contains('creativecommons');
+    final s = value.toLowerCase();
+    return s.contains('creativecommons.org') ||
+        s.contains('publicdomain') ||
+        s.contains('public domain');
   }
+
   Future<List<StreamSource>> sources(String id) async {
-    final r=await http.get(Uri.parse('$host/metadata/${Uri.encodeComponent(id)}')).timeout(const Duration(seconds:20));
-    if (r.statusCode != 200) { throw Exception('无法读取影片文件信息'); }
-    final data=jsonDecode(r.body) as Map<String,dynamic>;
-    final found=<StreamSource>[];
-    for(final raw in (data['files'] as List? ?? [])) {
-      final f=raw as Map<String,dynamic>; final name=(f['name']??'').toString();
-      final fmt=(f['format']??'').toString().toLowerCase(); final n=name.toLowerCase();
+    final r = await http.get(Uri.parse('$host/metadata/${Uri.encodeComponent(id)}'))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) {
+      throw Exception('无法读取影片文件信息');
+    }
+    final data = jsonDecode(r.body) as Map<String, dynamic>;
+    final found = <StreamSource>[];
+    for (final raw in (data['files'] as List? ?? [])) {
+      final f = raw as Map<String, dynamic>;
+      final name = (f['name'] ?? '').toString();
+      final fmt = (f['format'] ?? '').toString().toLowerCase();
+      final n = name.toLowerCase();
       if ((n.endsWith('.mp4') || n.endsWith('.m4v')) &&
           !n.contains('sample') &&
           !n.contains('thumb') &&
           (fmt.contains('mpeg4') || fmt.contains('h.264') || fmt == 'unknown' || fmt.isEmpty)) {
-        found.add(StreamSource('$host/download/${Uri.encodeComponent(id)}/${Uri.encodeComponent(name)}',name));
+        found.add(StreamSource('$host/download/${Uri.encodeComponent(id)}/${Uri.encodeComponent(name)}', name));
       }
     }
-    found.sort((a,b)=>a.name.length.compareTo(b.name.length));
+    found.sort((a, b) => a.name.length.compareTo(b.name.length));
     return found.take(8).toList();
   }
 }
